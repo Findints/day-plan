@@ -1,8 +1,13 @@
-name: Build Single File App
+name: Deploy Web App
 
 on:
   push:
   workflow_dispatch:
+
+permissions:
+  contents: read
+  pages: write
+  id-token: write
 
 jobs:
   build:
@@ -14,17 +19,27 @@ jobs:
         with:
           channel: 'stable'
           
-      - name: Створити структуру проєкту
+      - name: Створити веб-проєкт
         run: |
           flutter create my_app
           cp main.dart my_app/lib/main.dart
           
-      - name: Зібрати APK
+      - name: Зібрати сайт
         working-directory: my_app
-        run: flutter build apk --release
+        run: flutter build web --release --base-href "/${{ github.event.repository.name }}/"
         
-      - name: Зберегти файл додатка
-        uses: actions/upload-artifact@v4
+      - name: Підготувати до публікації
+        uses: actions/upload-pages-artifact@v3
         with:
-          name: android-app
-          path: my_app/build/app/outputs/flutter-apk/app-release.apk
+          path: my_app/build/web
+
+  deploy:
+    needs: build
+    runs-on: ubuntu-latest
+    environment:
+      name: github-pages
+      url: ${{ steps.deployment.outputs.page_url }}
+    steps:
+      - name: Опублікувати на GitHub Pages
+        id: deployment
+        uses: actions/deploy-pages@v4
